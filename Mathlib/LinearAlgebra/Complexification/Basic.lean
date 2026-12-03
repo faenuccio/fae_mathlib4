@@ -43,11 +43,17 @@ structure Complexification (M : Type*) where
   /-- The imaginary part of a complexification. -/
   im : M
 
+@[expose, instance_reducible]
+def CD (M : Type*) := Complexification M
+
+
 open Lean.PrettyPrinter.Delaborator in
 /-- This prevents `mk x.re y.im` being printed as `{ re := x.re, im := x.im }` by
 `delabStructureInstance`. -/
 @[app_delab Complexification.mk]
 meta def Complexification.delabMk : Delab := delabApp
+
+-- def CD.mk {M : Type*} (x y : M) : CD M := Complexification.mk x y
 
 namespace Complexification
 variable {M : Type*}
@@ -65,6 +71,13 @@ instance [AddMonoid M] : AddMonoid (Complexification M) := equivProd.addMonoid
 instance [AddGroup M] : AddGroup (Complexification M) := equivProd.addGroup
 instance [AddCommMonoid M] : AddCommMonoid (Complexification M) := equivProd.addCommMonoid
 instance [AddCommGroup M] : AddCommGroup (Complexification M) := equivProd.addCommGroup
+
+instance [AddMonoid M] : AddMonoid (CD M) := inferInstanceAs (AddMonoid (Complexification M))
+instance [AddGroup M] : AddGroup (CD M) := inferInstanceAs (AddGroup (Complexification M))
+instance [AddCommMonoid M] : AddCommMonoid (CD M) := inferInstanceAs
+  (AddCommMonoid (Complexification M))
+instance [AddCommGroup M] : AddCommGroup (CD M) := inferInstanceAs
+  (AddCommGroup (Complexification M))
 
 variable [AddMonoid M]
 
@@ -105,6 +118,8 @@ instance : Module ℂ (Complexification V) where
   smul_add _ _ _ := by ext <;> simp <;> module
   add_smul _ _ _ := by ext <;> simp <;> module
   zero_smul _ := by ext <;> simp
+
+instance : Module ℂ (CD V) := inferInstanceAs (Module ℂ (Complexification V))
 
 @[simp] lemma re_real_smul (r : ℝ) (v : Complexification V) : (r • v).re = r • v.re := by
   simp [← Complex.coe_smul]
@@ -254,6 +269,12 @@ variable {A : Type*} [NonUnitalNonAssocRing A]
 instance : Mul (Complexification A) where
   mul x y := mk (x.re * y.re - x.im * y.im) (x.re * y.im + x.im * y.re)
 
+#synth Mul (CD A)
+
+instance [Star A] : Mul (CD A) where
+  mul x y := mk (x.re * y.re - (star y.im) * x.im) (y.im * x.re + (star y.re) * x.im)
+
+
 lemma mul_def (x y : Complexification A) :
     x * y = mk (x.re * y.re - x.im * y.im) (x.re * y.im + x.im * y.re) := rfl
 
@@ -266,6 +287,12 @@ instance : NonUnitalNonAssocRing (Complexification A) where
   right_distrib := by simp [mul_def, add_mul]; grind
   zero_mul := by simp [mul_def]
   mul_zero := by simp [mul_def]
+
+instance : NonUnitalNonAssocRing (CD A) where
+  left_distrib := by simp [mul_def, mul_add];-- grind
+  right_distrib := by simp [mul_def, add_mul];-- grind
+  zero_mul := by simp
+  mul_zero := by simp
 
 instance [Module ℝ A] [IsScalarTower ℝ A A] :
     IsScalarTower ℂ (Complexification A) (Complexification A) where
