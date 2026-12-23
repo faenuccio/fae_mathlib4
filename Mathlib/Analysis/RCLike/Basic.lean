@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Algebra.IsSimpleRing
 public import Mathlib.Algebra.BigOperators.Balance
 public import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Algebra.Order.Star.Basic
+public import Mathlib.Algebra.Star.StarAlgHom
 public import Mathlib.Analysis.CStarAlgebra.Basic
 public import Mathlib.Analysis.Complex.NormedField
 public import Mathlib.Analysis.Normed.Group.RadialFunction
@@ -88,7 +89,7 @@ class RCLike (K : semiOutParam Type*) extends DenselyNormedField K, StarRing K,
   [toNormedAlgebraComplex : NormedAlgebra K ℂ]
   algebraMap_complex_ax (z : K) : Algebra.algebraMap K ℂ z = ⟨re z, im z⟩
   /-- The Galois conjugation of `ℂ` over `K`. -/
-  galoisConj (K) : ℂ →+* ℂ
+  galoisConj (K) : ℂ →ₐ[K] ℂ
   galoisConj_eq_self_iff_ax (z : ℂ) : galoisConj z = z ↔ z ∈ (Algebra.algebraMap K ℂ).range
 
 attribute [instance_reducible] RCLike.toPartialOrder RCLike.toDecidableEq
@@ -812,6 +813,11 @@ end
 
 section Instances
 
+def foo : StarAlgHom ℝ ℂ ℂ where
+  __ := starRingEnd ℂ
+  commutes' := by simp
+  map_star' := by simp
+
 noncomputable instance Real.instRCLike : RCLike ℝ where
   re := AddMonoidHom.id ℝ
   im := 0
@@ -833,8 +839,14 @@ noncomputable instance Real.instRCLike : RCLike ℝ where
   le_iff_re_im := (and_iff_left rfl).symm
   toNormedAlgebraComplex := inferInstance
   algebraMap_complex_ax _ := rfl
-  galoisConj := starRingEnd ℂ
-  galoisConj_eq_self_iff_ax z := by simpa [eq_comm] using Complex.conj_eq_iff_real (z := z)
+  galoisConj := foo
+  galoisConj_eq_self_iff_ax z := by
+    refine ⟨fun h ↦ ?_, fun ⟨_, h⟩ ↦ ?_⟩
+    · simp [foo, Complex.conj_eq_iff_im] at h
+      use z.re
+      exact (Complex.ext rfl h.symm)
+    · simp [← h, foo]
+
 
 end Instances
 
@@ -1493,6 +1505,14 @@ class IsRCLikeNormedField (𝕜 : Type*) [hk : NormedField 𝕜] : Prop where
 
 instance (priority := 100) (𝕜 : Type*) [h : RCLike 𝕜] : IsRCLikeNormedField 𝕜 := ⟨⟨h, rfl⟩⟩
 
+
+/--
+error: synthesized type class instance is not definitionally equal to expression inferred by typing rules, synthesized
+  @Semifield.toCommSemiring 𝕜 (@Field.toSemifield 𝕜 (@NormedField.toField 𝕜 __spread✝⁻⁰))
+inferred
+  @Semifield.toCommSemiring 𝕜 (@Field.toSemifield 𝕜 (@NormedField.toField 𝕜 h.toNormedField))
+-/
+#guard_msgs in
 /-- A copy of an `RCLike` field in which the `NormedField` field is adjusted to be become defeq
 to a propeq one. -/
 @[instance_reducible]
@@ -1551,7 +1571,16 @@ noncomputable def RCLike.copy_of_normedField {𝕜 : Type*} (h : RCLike 𝕜) (h
       smul_def' := by subst h''; exact h.toNormedAlgebraComplex.smul_def'
       norm_smul_le := by subst h''; exact h.toNormedAlgebraComplex.norm_smul_le }
   algebraMap_complex_ax := by subst h''; exact h.algebraMap_complex_ax
-  galoisConj := h.galoisConj
+  galoisConj := by
+    let f := h.galoisConj
+    use f
+    · intro r
+      simp
+    · intro r a
+      have := AlgHom.map_smul' (self := f)
+      sorry
+
+      -- rw [this]
   galoisConj_eq_self_iff_ax := by subst h''; exact h.galoisConj_eq_self_iff_ax
 
 /-- Given a normed field `𝕜` satisfying `IsRCLikeNormedField 𝕜`, build an associated `RCLike 𝕜`
